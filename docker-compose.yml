@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: eventpulse-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173,http://localhost,http://127.0.0.1
+    env_file:
+      - ./backend/.env
+    networks:
+      - eventpulse-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: eventpulse-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - eventpulse-network
+
+networks:
+  eventpulse-network:
+    driver: bridge
