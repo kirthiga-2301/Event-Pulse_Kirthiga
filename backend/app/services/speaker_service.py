@@ -1,9 +1,11 @@
 """Speaker service for business logic."""
 
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.models.speaker_model import Speaker
+from app.models.session_model import Session as SessionModel
 from app.schemas.speaker_schema import SpeakerCreate, SpeakerUpdate
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 class SpeakerService:
@@ -28,14 +30,38 @@ class SpeakerService:
 
     @staticmethod
     def get_all_speakers(db: Session, skip: int = 0, limit: int = 10):
-        """Get all active speakers."""
-        return (
-            db.query(Speaker)
+        """Get all active speakers with session count per speaker using COUNT query."""
+        results = (
+            db.query(
+                Speaker,
+                func.count(SessionModel.id).label("sessions_count")
+            )
+            .outerjoin(SessionModel, SessionModel.speaker_id == Speaker.id)
             .filter(Speaker.is_active == True)
+            .group_by(Speaker.id)
+            .order_by(Speaker.id.asc())
             .offset(skip)
             .limit(limit)
             .all()
         )
+
+        speakers_with_count = []
+        for speaker, sessions_count in results:
+            speaker_dict = {
+                "id": speaker.id,
+                "name": speaker.name,
+                "email": speaker.email,
+                "bio": speaker.bio,
+                "company": speaker.company,
+                "expertise": speaker.expertise,
+                "profile_url": speaker.profile_url,
+                "sessions_count": sessions_count,
+                "created_at": speaker.created_at,
+                "updated_at": speaker.updated_at,
+            }
+            speakers_with_count.append(speaker_dict)
+
+        return speakers_with_count
 
     @staticmethod
     def update_speaker(db: Session, speaker_id: int, speaker_data: SpeakerUpdate) -> Speaker:
@@ -48,7 +74,7 @@ class SpeakerService:
         for key, value in update_data.items():
             setattr(db_speaker, key, value)
 
-        db_speaker.updated_at = datetime.utcnow()
+        db_speaker.updated_at = datetime.now(timezone.utc)
         db.add(db_speaker)
         db.commit()
         db.refresh(db_speaker)
@@ -73,12 +99,16 @@ class SpeakerService:
         if not speaker:
             return None
 
+        sessions_count = db.query(func.count(SessionModel.id)).filter(
+            SessionModel.speaker_id == speaker_id
+        ).scalar() or 0
+
         return {
             "speaker_id": speaker.id,
             "name": speaker.name,
             "email": speaker.email,
             "bio": speaker.bio,
-            "sessions_count": len(speaker.sessions),
+            "sessions_count": sessions_count,
             "sessions": [
                 {"id": s.id, "title": s.title, "event_id": s.event_id}
                 for s in speaker.sessions

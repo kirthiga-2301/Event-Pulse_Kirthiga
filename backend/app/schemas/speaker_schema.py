@@ -27,7 +27,19 @@ class SpeakerUpdate(BaseModel):
 
 
 class SpeakerSchema(SpeakerBase):
+    """Full speaker detail schema (used for GET /speakers/{id})."""
     id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class SpeakerListResponse(SpeakerBase):
+    """Speaker list schema — includes sessions_count per speaker (used for GET /speakers/)."""
+    id: int
+    sessions_count: int = 0
     created_at: datetime
     updated_at: datetime
 

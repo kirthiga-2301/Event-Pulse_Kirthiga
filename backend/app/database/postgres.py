@@ -1,33 +1,34 @@
 """PostgreSQL database connection and configuration."""
-
 import os
-from dotenv import load_dotenv
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
-from sqlalchemy.pool import QueuePool
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-# Load environment variables from .env file
-load_dotenv()
-
+# Environment variables are loaded in main.py (load_dotenv called there)
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://user:password@localhost:5432/eventpulse"
+    "postgresql://postgres:password@localhost:5432/eventpulse"
 )
+
+# Ensure sync driver in URL
+if DATABASE_URL.startswith("postgresql+asyncpg"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://", 1)
 
 engine = create_engine(
     DATABASE_URL,
-    poolclass=QueuePool,
+    echo=False,
     pool_size=10,
     max_overflow=20,
-    echo=False
 )
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessionLocal = sessionmaker(
+    bind=engine,
+    expire_on_commit=False,
+)
+
 Base = declarative_base()
 
-
 def get_db():
-    """Get database session for dependency injection."""
+    """Generator for DB session."""
     db = SessionLocal()
     try:
         yield db

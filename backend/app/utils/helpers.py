@@ -1,15 +1,14 @@
 """Utility helper functions."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import random
 import string
-import hashlib
 from typing import Any, Dict
 
 
 def now_iso():
     """Get current UTC time in ISO format."""
-    return datetime.utcnow().isoformat() + "Z"
+    return datetime.now(timezone.utc).isoformat() + "Z"
 
 
 def generate_code(length: int = 8, prefix: str = "") -> str:
@@ -18,14 +17,9 @@ def generate_code(length: int = 8, prefix: str = "") -> str:
     return f"{prefix}{code}" if prefix else code
 
 
-def hash_password(password: str) -> str:
-    """Hash a password using SHA256 (basic - use bcrypt in production)."""
-    return hashlib.sha256(password.encode()).hexdigest()
-
-
-def verify_password(password: str, hashed: str) -> bool:
-    """Verify a password against its hash."""
-    return hash_password(password) == hashed
+# REMOVED: hash_password() and verify_password() using SHA-256.
+# These were insecure (no salt, too fast for brute-force).
+# Use ONLY app.auth.security.hash_password (bcrypt) for password hashing.
 
 
 def format_datetime(dt: datetime, fmt: str = "%Y-%m-%d %H:%M:%S") -> str:

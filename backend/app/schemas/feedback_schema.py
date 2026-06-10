@@ -1,31 +1,36 @@
-"""Feedback schema for request/response validation."""
+"""Feedback schema for request/response validation.
 
-from datetime import datetime
+Used by: app/routers/feedback.py
+Model:   app/models/feedback_model.py (Beanie / MongoDB)
+"""
+
 from pydantic import BaseModel, Field
 from typing import Optional
 
 
-class FeedbackBase(BaseModel):
-    session_id: int
-    registration_id: int
-    rating: int = Field(..., ge=1, le=5)
+class FeedbackCreate(BaseModel):
+    """Schema for creating feedback."""
+    event_id: Optional[int] = None
+    session_id: Optional[int] = None
+    registration_id: Optional[int] = None
+    rating: int = Field(..., ge=1, le=5, description="Rating between 1 and 5")
     comment: Optional[str] = None
 
 
-class FeedbackCreate(FeedbackBase):
-    pass
-
-
 class FeedbackUpdate(BaseModel):
+    """Schema for partially updating feedback."""
     rating: Optional[int] = Field(None, ge=1, le=5)
     comment: Optional[str] = None
 
 
-class FeedbackSchema(FeedbackBase):
-    id: int
+class FeedbackSchema(BaseModel):
+    """Full feedback response schema."""
+    id: Optional[str] = None
     event_id: Optional[int] = None
-    created_at: datetime
-    updated_at: datetime
+    session_id: Optional[int] = None
+    registration_id: Optional[int] = None
+    rating: int
+    comment: Optional[str] = None
 
     class Config:
         from_attributes = True
