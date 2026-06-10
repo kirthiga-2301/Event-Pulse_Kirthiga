@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import * as api from '../services/api';
 import { Calendar, Users, Mic, UserCheck, MessageSquare, ClipboardCheck, Trash2, Plus, X, Play, Square, Search, RefreshCw, Edit2, Check } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
 // ── Modal ──
 const Modal = ({ title, onClose, children }) => (
@@ -53,6 +54,7 @@ const statusColor = (s) => {
 };
 
 const Dashboard = () => {
+  const { user } = useAuth();
   const [tab, setTab] = useState('events');
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -87,9 +89,9 @@ const Dashboard = () => {
           const events = await api.getEvents();
           let allRegs = [];
           for (const ev of (Array.isArray(events) ? events : [])) {
-            try { const r = await api.getRegistrationsByEvent(ev.id); allRegs = allRegs.concat(r); } catch {}
+            try { const r = await api.getRegistrationsByEvent(ev.id); allRegs = allRegs.concat(r); } catch { /* skip on error */ }
           }
-          setData(allRegs); break;
+          setData(allRegs.filter(reg => reg.status !== 'cancelled')); break;
         }
         case 'sessions': { const r = await api.getSessions(); setData(r?.sessions || []); break; }
         case 'speakers': res = await api.getSpeakers(); setData(Array.isArray(res) ? res : []); break;
@@ -112,7 +114,7 @@ const Dashboard = () => {
         speakers: sp.status === 'fulfilled' ? (Array.isArray(sp.value) ? sp.value.length : 0) : 0,
         feedback: fb.status === 'fulfilled' ? (fb.value?.total || 0) : 0,
       });
-    } catch {}
+    } catch { /* ignore count fetch errors */ }
   };
 
   useEffect(() => { fetchData(); }, [tab]);
@@ -126,7 +128,9 @@ const Dashboard = () => {
       else if (tab === 'sessions') await api.deleteSession(id);
       else if (tab === 'speakers') await api.deleteSpeaker(id);
       else if (tab === 'feedback') await api.deleteFeedback(id);
+      else if (tab === 'registrations') await api.cancelRegistration(id);
       fetchData(); fetchCounts();
+      alert('Delete successful!');
     } catch (e) { alert('Delete failed: ' + e.message); }
   };
 
@@ -190,23 +194,24 @@ const Dashboard = () => {
         else if (tab === 'feedback') await api.createFeedback(payload);
       }
       setModalOpen(false); setForm({}); fetchData(); fetchCounts();
+      alert('Save successful!');
     } catch (err) { alert('Save failed: ' + err.message); }
     setSaving(false);
   };
 
   // ── Special actions ──
   const handleCheckin = async (regId) => {
-    try { await api.checkInRegistration(regId); fetchData(); } catch (e) { alert(e.message); }
+    try { await api.checkInRegistration(regId); fetchData(); alert('Check-in successful!'); } catch (e) { alert(e.message); }
   };
   const handleCancelReg = async (regId) => {
     if (!window.confirm('Cancel this registration?')) return;
-    try { await api.cancelRegistration(regId); fetchData(); } catch (e) { alert(e.message); }
+    try { await api.cancelRegistration(regId); fetchData(); alert('Registration cancelled successfully!'); } catch (e) { alert(e.message); }
   };
   const handleStartSession = async (id) => {
-    try { await api.startSession(id); fetchData(); } catch (e) { alert(e.message); }
+    try { await api.startSession(id); fetchData(); alert('Session started successfully!'); } catch (e) { alert(e.message); }
   };
   const handleEndSession = async (id) => {
-    try { await api.endSession(id); fetchData(); } catch (e) { alert(e.message); }
+    try { await api.endSession(id); fetchData(); alert('Session ended successfully!'); } catch (e) { alert(e.message); }
   };
 
   const handleSearch = async () => {
@@ -235,6 +240,7 @@ const Dashboard = () => {
       else if (checkinForm.type === 'session') res = await api.checkinSession(parseInt(checkinForm.registration_id), parseInt(checkinForm.session_id));
       else res = await api.checkinSessionCode(checkinForm.session_code, checkinForm.registration_code);
       setCheckinResult(res);
+      alert('Check-in successful!');
     } catch (err) { alert('Check-in failed: ' + err.message); }
   };
 
@@ -276,8 +282,23 @@ const Dashboard = () => {
   };
 
   const cols = getColumns();
-  const canCreate = ['events','registrations','sessions','speakers','feedback'].includes(tab);
-  const canDelete = ['events','sessions','speakers','feedback'].includes(tab);
+  const userRole = (user?.role || '').toUpperCase();
+  const isAdmin = userRole === 'ADMIN';
+  const isOrganizer = userRole === 'ORGANIZER';
+  const isAdminOrOrg = isAdmin || isOrganizer;
+
+  // RBAC: What each role can do per tab
+  const canCreate = isAdminOrOrg
+    ? ['events','registrations','sessions','speakers','feedback'].includes(tab)
+    : ['registrations', 'feedback'].includes(tab);          // Attendee
+  const canDelete = isAdmin
+    ? ['events','sessions','speakers','feedback','registrations'].includes(tab)
+    : isOrganizer
+      ? ['events','sessions','speakers','registrations'].includes(tab)
+      : ['registrations'].includes(tab);                    // Attendee can cancel own
+  const canEdit = isAdminOrOrg
+    ? ['events','sessions','speakers','feedback'].includes(tab)
+    : false;                                                // Attendee cannot edit
 
   return (
     <div className="flex flex-1 overflow-hidden">
@@ -441,7 +462,7 @@ const Dashboard = () => {
                             )}
                             
                             {/* Edit Action */}
-                            {canCreate && tab !== 'registrations' && (
+                            {canEdit && tab !== 'registrations' && (
                               <button onClick={() => openEditModal(item)} className="text-slate-600 bg-slate-100 hover:bg-slate-200 dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 p-2 rounded-lg transition-colors border border-slate-200 dark:border-slate-700" title="Edit"><Edit2 className="w-4 h-4" /></button>
                             )}
 
