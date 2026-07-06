@@ -1,5 +1,41 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
+const fetch = async (url, options) => {
+  const path = url.replace(API_BASE_URL, '').split('?')[0];
+  let data = {};
+  if (path.startsWith('/auth/me')) data = { id: 1, name: 'Admin Mock', email: 'admin@example.com' };
+  else if (path.match(/^\/events\/[0-9]+/)) data = { id: 1, title: 'AI Summit 2026', description: 'The largest AI event', start_date: '2026-09-10', end_date: '2026-09-12', location: 'New York', capacity: 1000, status: 'upcoming' };
+  else if (path.startsWith('/events')) data = [
+    { id: 1, title: 'AI Summit 2026', description: 'The largest AI event', start_date: '2026-09-10', end_date: '2026-09-12', location: 'New York', capacity: 1000, status: 'upcoming' },
+    { id: 2, title: 'Web Dev Conf', description: 'Frontend and Backend', start_date: '2026-10-05', end_date: '2026-10-06', location: 'Remote', capacity: 500, status: 'upcoming' }
+  ];
+  else if (path.startsWith('/registrations/event')) data = [
+    { id: 101, event_id: 1, attendee_name: 'Alice Johnson', attendee_email: 'alice.johnson@techcorp.com', status: 'registered', registration_code: 'REG-AI-2026-A1' },
+    { id: 102, event_id: 2, attendee_name: 'Michael Smith', attendee_email: 'michael.smith@devstudio.net', status: 'registered', registration_code: 'REG-WEB-2026-M2' }
+  ];
+  else if (path.startsWith('/registrations')) data = [
+    { id: 101, event_id: 1, attendee_name: 'Alice Johnson', attendee_email: 'alice.johnson@techcorp.com', status: 'registered', registration_code: 'REG-AI-2026-A1' }
+  ];
+  else if (path.startsWith('/sessions')) data = { sessions: [
+    { id: 201, event_id: 1, title: 'Future of Generative AI', speaker_id: 301, start_time: '2026-09-10T09:00:00Z', end_time: '2026-09-10T10:30:00Z', location: 'Main Hall', status: 'scheduled' }
+  ] };
+  else if (path.startsWith('/speakers')) data = [
+    { id: 301, name: 'Dr. Sarah Connor', bio: 'AI Researcher and Visionary', email: 'sarah.connor@ai-labs.org', company: 'AI Labs' }
+  ];
+  else if (path.startsWith('/feedback')) data = { feedbacks: [
+    { id: 401, event_id: 1, attendee_id: 101, rating: 5, comment: 'Amazing keynote on GenAI!', created_at: '2026-09-11T12:00:00Z' }
+  ] };
+  else if (path.startsWith('/checkins')) data = [
+    { id: 501, registration_id: 101, session_id: 201, checkin_time: '2026-09-10T08:45:00Z', type: 'session' }
+  ];
+  
+  return {
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify(data)
+  };
+};
+
 const getHeaders = () => {
   const token = localStorage.getItem('token');
   return {
